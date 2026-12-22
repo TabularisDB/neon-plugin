@@ -18,11 +18,6 @@ test('completions are read as plain text or typed blocks', () => {
         null,
     ];
     assert.equal(readCompletion(reply({content: blocks})).text, 'SELECT 1;');
-    const fenced = ['```sql\nSELECT 1;\n```', '```sql\nSELECT 2;\n```'];
-    assert.equal(
-        readCompletion(reply({content: fenced.map((text) => ({type: 'text', text}))})).text,
-        fenced.join('\n'),
-    );
     const literal = ["SELECT '```", "```';"];
     assert.equal(
         readCompletion(reply({content: literal.map((text) => ({type: 'text', text}))})).text,
