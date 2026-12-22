@@ -23,6 +23,11 @@ test('completions are read as plain text or typed blocks', () => {
         readCompletion(reply({content: fenced.map((text) => ({type: 'text', text}))})).text,
         fenced.join('\n'),
     );
+    const literal = ["SELECT '```", "```';"];
+    assert.equal(
+        readCompletion(reply({content: literal.map((text) => ({type: 'text', text}))})).text,
+        literal.join(''),
+    );
     assert.equal(readCompletion(reply({content: 'SELECT'}, 'length')).truncated, true);
 });
 

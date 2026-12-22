@@ -15,18 +15,17 @@ const record = (value: unknown): Record<string, unknown> =>
 function contentText(content: unknown): string {
     if (typeof content === 'string') return content;
     if (!Array.isArray(content)) return '';
-    return content
-        .map(record)
-        .filter((block) => block.type === 'text' && typeof block.text === 'string')
-        .map((block) => block.text as string)
-        .reduce(
-            // Two complete code blocks need a line break, or their fences merge.
-            (joined, next) =>
-                /```\s*$/.test(joined) && /^\s*```/.test(next)
-                    ? `${joined}\n${next}`
-                    : joined + next,
-            '',
-        );
+    let joined = '';
+    let afterCodeBlock = false;
+    for (const block of content.map(record)) {
+        if (block.type !== 'text' || typeof block.text !== 'string') continue;
+        const trimmed = block.text.trim();
+        const opensFence = trimmed.startsWith('```');
+        // Two complete code blocks need a line break, or their fences merge.
+        joined += afterCodeBlock && opensFence ? `\n${block.text}` : block.text;
+        afterCodeBlock = opensFence && trimmed.endsWith('\n```');
+    }
+    return joined;
 }
 
 /** Read a chat completion from any model served by the gateway. */
