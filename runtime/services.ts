@@ -11,11 +11,37 @@ import {env} from './env.js';
 import {text, type Params} from './database.js';
 import {readStorageText} from './storage.js';
 import {realtimeSession} from './realtime.js';
+import {readCompletion} from './completion.js';
 import {storageTransfer, storageBucket} from './storageTransfers.js';
 
 async function json(response: Response): Promise<unknown> {
     if (!response.ok) throw new Error(`Neon service returned HTTP ${response.status}`);
     return response.json();
+}
+
+/** Keeps a test prompt cheap while leaving reasoning models room to answer. */
+const PROMPT_TOKEN_LIMIT = 1024;
+
+async function gateway(path: string, body?: Params): Promise<unknown> {
+    const response = await fetch(`${env('NEON_AI_GATEWAY_BASE_URL')}/v1/${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: {
+            authorization: `Bearer ${env('NEON_AI_GATEWAY_TOKEN')}`,
+            'content-type': 'application/json',
+        },
+        ...(body ? {body: JSON.stringify(body)} : {}),
+        signal: AbortSignal.timeout(90_000),
+    });
+    if (!response.ok) throw new Error(gatewayError(response.status));
+    return response.json();
+}
+
+/** Response bodies can echo the request, so only the status is reported. */
+function gatewayError(status: number): string {
+    if (status === 401 || status === 403)
+        return 'AI Gateway rejected the credentials of this connection. Update them in Setup.';
+    if (status === 429) return 'The model is busy or rate limited. Try again shortly.';
+    return `AI Gateway returned HTTP ${status}`;
 }
 
 export async function service(
@@ -75,34 +101,30 @@ export async function service(
             if (!response.ok) throw new Error(`Function returned HTTP ${response.status}`);
             return {status: response.status, body: await response.text()};
         }
-        case 'neon_ai_models':
-        case 'neon_ai_complete': {
-            const base = env('NEON_AI_GATEWAY_BASE_URL');
-            return json(
-                await fetch(
-                    `${base}/v1/${method === 'neon_ai_models' ? 'models' : 'chat/completions'}`,
-                    {
-                        method: method === 'neon_ai_models' ? 'GET' : 'POST',
-                        headers: {
-                            authorization: `Bearer ${env('NEON_AI_GATEWAY_TOKEN')}`,
-                            'content-type': 'application/json',
-                        },
-                        ...(method === 'neon_ai_complete'
-                            ? {
-                                  body: JSON.stringify({
-                                      model: text(args.model, 'model'),
-                                      messages: [
-                                          {role: 'user', content: text(args.prompt, 'prompt')},
-                                      ],
-                                      max_tokens: 64,
-                                  }),
-                              }
-                            : {}),
-                        signal: timeout,
-                    },
-                ),
-            );
+        case 'neon_ai_models': {
+            const catalog = (await gateway('models')) as {data?: unknown};
+            const models = Array.isArray(catalog.data) ? catalog.data : [];
+            return {
+                models: models
+                    .filter(
+                        (model) =>
+                            typeof model?.id === 'string' &&
+                            model.enabled !== false &&
+                            // Embedding and image-only models cannot answer a prompt.
+                            (!Array.isArray(model.endpoints) ||
+                                model.endpoints.includes('/v1/chat/completions')),
+                    )
+                    .map((model) => model.id as string),
+            };
         }
+        case 'neon_ai_complete':
+            return readCompletion(
+                await gateway('chat/completions', {
+                    model: text(args.model, 'model'),
+                    messages: [{role: 'user', content: text(args.prompt, 'prompt')}],
+                    max_tokens: PROMPT_TOKEN_LIMIT,
+                }),
+            );
         case 'neon_storage_list':
         case 'neon_storage_buckets':
         case 'neon_storage_put':

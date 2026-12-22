@@ -4,6 +4,7 @@ import {service} from './services.js';
 import {admin} from './admin.js';
 import {cliSetup} from './cliAuth.js';
 import {account} from './account.js';
+import {assistantText} from './completion.js';
 
 const operations = new Set([
     'neon_status',
@@ -63,6 +64,14 @@ export async function extension(request: Params): Promise<unknown> {
         if (!args || typeof args !== 'object' || Array.isArray(args))
             throw new Error('Invalid account arguments');
         return account(text(request.method, 'method'), args as Params, credentials);
+    }
+    if (context?.plugin_id === 'neon' && context.scope === 'ai-response') {
+        if (context.connection_id !== undefined || request.params !== undefined)
+            throw new Error('AI responses cannot include a connection');
+        const args = request.args;
+        if (!args || typeof args !== 'object' || Array.isArray(args))
+            throw new Error('Invalid AI response arguments');
+        return assistantText(text(request.method, 'method'), args as Params);
     }
     if (
         context?.plugin_id !== 'neon' ||

@@ -1,8 +1,8 @@
 {
   "id": "neon",
   "name": "Neon",
-  "version": "0.4.0",
-  "description": "Neon workspace: PostgreSQL, branches, Auth administration, file transfers, Functions, live queries and AI Gateway.",
+  "version": "0.5.0",
+  "description": "Neon workspace: PostgreSQL, branches, Auth administration, file transfers, Functions, live queries and AI Gateway models for the Tabularis assistant.",
   "default_port": 5432,
   "default_username": "",
   "executable": "dist/driver.js",
@@ -135,6 +135,7 @@
     "functions",
     "realtime",
     "ai",
+    "ai-gateway",
     "preview"
   ],
   "license": "Apache-2.0",
@@ -143,26 +144,93 @@
   "support": {
     "issues_url": "https://github.com/TabularisDB/neon-plugin/issues"
   },
+  "ai_assistant": {
+    "api_version": 1,
+    "authentication": "api-key",
+    "connection": {
+      "api_key": "NEON_AI_GATEWAY_TOKEN",
+      "settings": {
+        "base_url": "NEON_AI_GATEWAY_BASE_URL"
+      }
+    },
+    "response_method": "neon_ai_response",
+    "default_models": [],
+    "require_explicit_model": true,
+    "generate": {
+      "requests": [
+        {
+          "url": "{{settings.base_url}}",
+          "append_path": "/v1/chat/completions",
+          "body": {
+            "model": "{{model}}",
+            "messages": [
+              {
+                "role": "system",
+                "content": "{{system_prompt}}"
+              },
+              {
+                "role": "user",
+                "content": "{{prompt}}"
+              }
+            ]
+          }
+        }
+      ],
+      "response": {
+        "path": "/choices/0/message/content"
+      }
+    },
+    "models": {
+      "sources": [
+        {
+          "request": {
+            "url": "{{settings.base_url}}",
+            "append_path": "/v1/models",
+            "authenticated": true
+          },
+          "items_path": "/data",
+          "id_path": "/id",
+          "filters": [
+            {
+              "path": "/enabled",
+              "equals": true,
+              "missing_matches": true
+            },
+            {
+              "path": "/endpoints",
+              "contains": "/v1/chat/completions"
+            }
+          ]
+        }
+      ],
+      "cache_seconds": 86400
+    }
+  },
   "screenshots": [
     {
       "url": "screenshots/overview.png",
-      "caption": "Actual Tabularis integration-test capture: native Explorer and service overview. Preview Core build required.",
-      "alt": "Neon services in the native Tabularis Explorer and overview tab"
+      "caption": "Every Neon service of a branch, next to its tables in the Explorer.",
+      "alt": "Neon services in the Tabularis Explorer and the overview tab"
     },
     {
-      "url": "screenshots/functions.png",
-      "caption": "Actual Function editor with disposable test source. Runtime checks account for provider propagation delays after deployment.",
-      "alt": "Monaco JavaScript Function editor and deployment controls"
-    },
-    {
-      "url": "screenshots/storage.png",
-      "caption": "Actual Storage test capture with disposable text content and confirmed object deletion.",
-      "alt": "Private assets bucket browser and text object controls"
+      "url": "screenshots/ai-assistant.png",
+      "caption": "SQL written by an AI Gateway model, with the credentials of the Neon connection.",
+      "alt": "Generated SQL query with its results in the Tabularis editor"
     },
     {
       "url": "screenshots/ai-gateway.png",
-      "caption": "Actual AI Gateway test capture with a synthetic prompt and response.",
-      "alt": "Model selection and a test AI Gateway response"
+      "caption": "Try any AI Gateway model and pick the connection Tabularis AI uses.",
+      "alt": "Model selection, a test prompt and its answer"
+    },
+    {
+      "url": "screenshots/functions.png",
+      "caption": "Edit, validate and deploy Neon Functions.",
+      "alt": "JavaScript Function editor and deployment controls"
+    },
+    {
+      "url": "screenshots/storage.png",
+      "caption": "Browse buckets, transfer files and edit text objects.",
+      "alt": "Bucket browser and text object controls"
     }
   ]
 }
