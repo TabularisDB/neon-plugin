@@ -5,8 +5,8 @@ branches, Auth, file storage, Functions, live queries and the AI Gateway, whose
 models can also power the SQL assistant of Tabularis.
 
 **This is a preview.** Version 0.5 requires **Tabularis 0.33.0+** and host sandbox
-API **0.4.1**. Using Neon as the AI provider needs a Tabularis version newer than
-0.37; earlier versions ignore that part and keep everything else working. `CORE_INTEGRATION.json` pins the compatible source revision used in CI.
+API **0.4.1**. Using Neon as the AI provider needs **Tabularis 0.38.0+**; earlier
+versions ignore that part and keep everything else working. `CORE_INTEGRATION.json` pins the compatible source revision used in CI.
 
 **Observed activation delay:** Live SDK and independent HTTP tests confirmed that
 Neon can report a new deployment as completed/active while requests still execute
