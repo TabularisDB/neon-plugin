@@ -19,6 +19,6 @@ export function optionalEnv(name: string): string | undefined {
 
 export function env(name: string): string {
     const value = optionalEnv(name);
-    if (!value) throw new Error(`Missing ${name}; run neon deploy in the plugin directory`);
+    if (!value) throw new Error(`Missing ${name}. Add it in the Neon Setup tab of this connection.`);
     return value;
 }

@@ -2,7 +2,7 @@
   "repository": "https://github.com/TabularisDB/tabularis",
   "branch": "v0.33.0",
   "requiredHostApi": "0.4.1",
-  "status": "Released Tabularis 0.33.0 with host API 0.4.1. Neon 0.4 file transfers, live queries and Auth administration use the existing provider bridge.",
+  "status": "Released Tabularis 0.33.0 with host API 0.4.1. Neon 0.5 also declares an AI assistant, which Tabularis 0.38.0 and later list in Settings > AI and older hosts ignore.",
   "pullRequest": "https://github.com/TabularisDB/tabularis/pull/1445",
   "requiredCoreCommit": "a4b2b981909b756dc337f2b6cbccf6207b05fb4f",
   "extractedFrom": {

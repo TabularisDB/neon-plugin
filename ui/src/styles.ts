@@ -44,6 +44,7 @@ export const styles = `
 .neon-workbench > * {min-width:0}
 .neon-filterbar,.neon-actionbar,.neon-inline-actions {display:flex;align-items:center;gap:8px;min-width:0}
 .neon-filterbar {align-items:flex-end;margin-bottom:12px}
+.neon-panel .neon-filterbar .neon-button {min-height:34px}
 .neon-actionbar {justify-content:space-between;flex-wrap:wrap;margin-top:12px}
 .neon-inline-actions {flex-wrap:wrap}
 .neon-grow {flex:1;min-width:0}
@@ -133,6 +134,8 @@ export const styles = `
 .neon-branch-picker [role="alert"] {display:block;overflow-wrap:anywhere;margin-top:6px;font-size:11px}
 .neon-branches-layout {grid-template-columns:minmax(220px,.8fr) minmax(0,1.4fr)}
 .neon-usage {min-width:0}
+.neon-panel .neon-disclosure + .neon-section,.neon-panel .neon-hint + .neon-section {margin-top:24px}
+.neon-usage > .neon-hint + .neon-disclosure {margin-top:12px}
 .neon-usage .neon-hint {overflow-wrap:anywhere}
 .neon-usage-summary {margin:16px 0 10px;padding-bottom:14px;gap:14px}
 .neon-usage-limit {--usage-tone:var(--text-accent);padding:14px 0;border-bottom:1px solid var(--border-default);min-width:0}

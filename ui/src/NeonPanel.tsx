@@ -5,6 +5,7 @@ import {
     PluginWorkspaceShell,
     usePluginWorkspace,
     usePluginRpc,
+    usePluginSetting,
     usePluginTranslation,
     type PluginQueryResult,
 } from '@tabularis/plugin-api';
@@ -29,6 +30,9 @@ import {BranchesManager} from './BranchesManager';
 import {FunctionsManager} from './FunctionsManager';
 import {AuthManager} from './AuthManager';
 import {UsagePanel} from './UsagePanel';
+
+/** Read by Tabularis to find the gateway credentials of the assistant. */
+const AI_CONNECTION_SETTING = 'ai_connection_id';
 
 interface ConnectedProps {
     connectionId: string;
@@ -195,7 +199,6 @@ function Overview({connectionId}: ConnectedProps) {
             <Feedback {...task} />
             <Feedback {...inspection} />
             <Feedback {...navigation} />
-            <UsagePanel connectionId={connectionId} />
             {task.data && (
                 <>
                     <dl className="neon-summary-strip">
@@ -309,6 +312,7 @@ function Overview({connectionId}: ConnectedProps) {
                     </details>
                 </>
             )}
+            <UsagePanel connectionId={connectionId} />
             <PanelSection title={t('projectBranches')} hint={t('branches.isolationHint')}>
                 <button
                     type="button"
@@ -689,15 +693,22 @@ function Storage({connectionId}: ConnectedProps) {
 function Ai({connectionId}: ConnectedProps) {
     const t = usePluginTranslation('neon');
     const {call} = usePluginRpc('neon', connectionId);
-    const models = useTask<{data: {id: string; enabled?: boolean}[]}>();
-    const completion = useTask<{choices?: {message?: {content?: string}}[]}>();
+    const {openWorkspace} = usePluginWorkspace('neon');
+    const models = useTask<{models: string[]}>();
+    const completion = useTask<{text: string; truncated: boolean}>();
+    const navigation = useTask<void>();
     const [selected, setSelected] = useState('');
     const [prompt, setPrompt] = useState('');
-    const available = models.data?.data.filter((model) => model.enabled !== false) ?? [];
-    const model = selected || available[0]?.id || '';
+    const {run} = models;
+    const load = useCallback(() => run(() => call('neon_ai_models')), [call, run]);
+    useEffect(() => {
+        void Promise.resolve().then(load);
+    }, [load]);
+    const available = models.data?.models ?? [];
+    const model = available.includes(selected) ? selected : (available[0] ?? '');
     return (
         <div className="neon-workbench neon-workbench-balanced">
-            <PanelSection title={t('prompt')} hint={t('aiDescription')}>
+            <PanelSection title={t('aiTry')} hint={t('aiDescription')}>
                 <div className="neon-filterbar">
                     <div className="neon-grow">
                         <label className="neon-field-label" htmlFor="neon-model">
@@ -711,18 +722,37 @@ function Ai({connectionId}: ConnectedProps) {
                             disabled={!available.length}
                             loading={models.pending}
                             loadingLabel={t('loadingModels')}
-                            options={available.map((item) => ({value: item.id, label: item.id}))}
+                            options={available.map((id) => ({value: id, label: id}))}
                         />
                     </div>
                     <button
+                        type="button"
                         className="neon-button"
                         disabled={models.pending}
-                        onClick={() => void models.run(() => call('neon_ai_models'))}
+                        onClick={() => void load()}
                     >
-                        {t('loadModels')}
+                        {t('refresh')}
                     </button>
                 </div>
-                <Feedback {...models} />
+                <Feedback pending={false} error={models.error} />
+                {models.error && (
+                    <button
+                        type="button"
+                        className="neon-link"
+                        onClick={() =>
+                            void navigation.run(async () => {
+                                openWorkspace({
+                                    id: 'setup',
+                                    title: `Neon · ${t('tabs.setup')}`,
+                                    connectionId,
+                                });
+                            })
+                        }
+                    >
+                        {t('openSetup')}
+                    </button>
+                )}
+                <Feedback {...navigation} />
                 {models.data && !available.length && <p className="neon-hint">{t('noModels')}</p>}
                 <label className="neon-field-label" htmlFor="neon-prompt">
                     {t('prompt')}
@@ -737,6 +767,7 @@ function Ai({connectionId}: ConnectedProps) {
                 />
                 <div className="neon-actionbar">
                     <button
+                        type="button"
                         className="neon-button neon-button-primary"
                         disabled={!model || !prompt.trim() || completion.pending}
                         onClick={() =>
@@ -748,26 +779,63 @@ function Ai({connectionId}: ConnectedProps) {
                 </div>
                 <p className="neon-hint">{t('aiCost')}</p>
             </PanelSection>
-            <PanelSection
-                title={t('response')}
-                actions={
-                    model ? (
-                        <span className="neon-muted-code" title={model}>
-                            {model}
-                        </span>
-                    ) : undefined
-                }
-            >
-                <Feedback {...completion} />
-                {completion.data ? (
-                    <pre className="neon-output neon-answer">
-                        {completion.data.choices?.[0]?.message?.content || t('emptyResponse')}
-                    </pre>
-                ) : (
-                    !completion.pending && <ResultPlaceholder>{t('aiEmpty')}</ResultPlaceholder>
-                )}
-            </PanelSection>
+            <div>
+                <PanelSection
+                    title={t('response')}
+                    actions={
+                        model ? (
+                            <span className="neon-muted-code" title={model}>
+                                {model}
+                            </span>
+                        ) : undefined
+                    }
+                >
+                    <Feedback {...completion} />
+                    {completion.data ? (
+                        <>
+                            <pre className="neon-output neon-answer">{completion.data.text}</pre>
+                            {completion.data.truncated && (
+                                <p className="neon-hint">{t('aiTruncated')}</p>
+                            )}
+                        </>
+                    ) : (
+                        !completion.pending &&
+                        !completion.error && <ResultPlaceholder>{t('aiEmpty')}</ResultPlaceholder>
+                    )}
+                </PanelSection>
+                <AssistantAccess connectionId={connectionId} />
+            </div>
         </div>
+    );
+}
+
+/** Selects this connection for the Neon provider in Settings > AI. */
+function AssistantAccess({connectionId}: ConnectedProps) {
+    const t = usePluginTranslation('neon');
+    const {getSetting, setSetting} = usePluginSetting('neon');
+    const task = useTask<void>();
+    const selected = getSetting<unknown>(AI_CONNECTION_SETTING) === connectionId;
+    return (
+        <PanelSection title={t('assistant.title')} hint={t('assistant.description')}>
+            <div className="neon-actionbar">
+                <button
+                    type="button"
+                    className="neon-button"
+                    disabled={selected || task.pending}
+                    onClick={() =>
+                        void task.run(() => setSetting(AI_CONNECTION_SETTING, connectionId))
+                    }
+                >
+                    {t('assistant.use')}
+                </button>
+            </div>
+            <Feedback {...task} />
+            {selected && (
+                <p className="neon-success" role="status">
+                    {t('assistant.selected')}
+                </p>
+            )}
+        </PanelSection>
     );
 }
 
